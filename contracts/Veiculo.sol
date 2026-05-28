@@ -1,7 +1,6 @@
 
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
-import "./Acidente.sol";
 import "./MyAccessManager.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 
@@ -23,14 +22,12 @@ contract VeiculoContract is Ownable{
 
     Veiculo private veiculoInfo;
     MyAccessManager private accessManager;
-    mapping(uint256=> SinistroContract) private sinistros;
-    mapping(address => uint256) private acessoConsulta;
     
     //Permitir comunicar off-chain o que aconteceu no contrato
     event veiculoTranferido(uint256 indexed id, address oldOwner, address newOwner);
     event inspecaoRegis(uint256 indexed vid, uint256 km, address indexed utilizador);
     event roleAtribuido(bytes32 indexed role, address utilizador);
-    event sinistroRegi(uint256 indexed idSinistro, uint256 indexed idVeiculo, address sinistro);
+    event sinistroRegi(uint256 indexed idVeiculo, uint256 sinistrosCount, uint256 dataSinistro, uint32 tipo, uint32 danos);
 
     constructor(uint256 _id, uint32 _modeloID, uint32 _marcaID, address _owner, MyAccessManager _accessManager) Ownable(_owner) {
             veiculoInfo = Veiculo({
@@ -49,13 +46,7 @@ contract VeiculoContract is Ownable{
     }
     
 
-    
-    //função para atribuir o role de consulta externo
-    function addConsulta(address addr) external onlyOwner{
-        acessoConsulta[addr] = block.timestamp + 2 days;
- 
-    }
-    /*
+     
     //função para tranferir o veiculo de dono
     function tranferirVeiculo(address newOwner) external onlyOwner{
        //storage indica que vai utilizar os dados guardados no contrato
@@ -64,7 +55,7 @@ contract VeiculoContract is Ownable{
         transferOwnership(newOwner);
        
         
-    }*/
+    }
 
     //função para obter os dados de 1 veiculo
     function getVeiculo() external view returns (
@@ -78,10 +69,6 @@ contract VeiculoContract is Ownable{
         uint256 sinistrosCount
         )
     {
-
-        require(acessoConsulta[msg.sender] >= block.timestamp ||
-                accessManager.hasRoleExternal(accessManager.CONSULTA_ROLE(), msg.sender) ||
-                owner() == msg.sender, "utilizador Invalido");
 
         return (
             veiculoInfo.dataRegisto,
@@ -122,28 +109,12 @@ contract VeiculoContract is Ownable{
         emit inspecaoRegis(veiculoInfo.vID, km, msg.sender);
     }
 
-    function addSinistro(SinistroContract sinistro) external{
+    function addSinistro(uint256 dataSinistro, uint32 tipo, uint32 danos) external{
         require(accessManager.hasRoleExternal(accessManager.FACTORY_ROLE(), msg.sender) , "utilizador Invalido");
-        
+        require(veiculoInfo.ativo, "Veiculo Invalido");
+
         veiculoInfo.sinistrosCount++;
-        sinistros[veiculoInfo.sinistrosCount] = sinistro;
-        emit sinistroRegi(veiculoInfo.sinistrosCount, veiculoInfo.vID, address(sinistro));
-    }
-
-    function getSinistro(uint256 id) external view returns (
-        uint256 dataSinistro,
-        uint32 tipo,
-        uint32 danos,
-        address seguradora
-        )
-    {
-
-        require(acessoConsulta[msg.sender] >= block.timestamp ||
-                accessManager.hasRoleExternal(accessManager.CONSULTA_ROLE(), msg.sender) ||
-                owner() == msg.sender, "utilizador Invalido");
-
-        return (sinistros[id].getSinistro());
-        
+        emit sinistroRegi(veiculoInfo.sinistrosCount, veiculoInfo.vID, dataSinistro, tipo, danos);
     }
         
 }

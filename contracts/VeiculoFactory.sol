@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import "./Veiculo.sol";
-import "./Acidente.sol";
 import "./MyAccessManager.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
 
 
 contract VeiculoFactory {
 
     MyAccessManager private accessManager;
+    uint256 sinistrosCount;
     
     
     // guarda a referencia 
@@ -30,6 +31,8 @@ contract VeiculoFactory {
         //converte a referencia do contrato para endereço normal e valida se ja existe
         require( address(veiculos[id]) == address(0) , "veiculo ja existe");
 
+        require( modeloID != 0 && marcaID != 0, "Dados invalidos");
+
         VeiculoContract novoVeiculo = new VeiculoContract(
             id,
             modeloID,
@@ -44,38 +47,18 @@ contract VeiculoFactory {
 
 
     //função responsavel por registar um sinistro
-    function registarSinistro(uint256 veiculo1Id, uint256 veiculo2Id, uint256 dataSinistro, uint32 tipo, uint32 danos) external{
+    function registarSinistro(uint256[] memory veiculosIds, uint256 dataSinistro, uint32 tipo, uint32 danos) external{
         
-        require( accessManager.hasRoleExternal(accessManager.SEGURADORA_ROLE(), msg.sender) , "utilizador Invalido");                        
-        
-        //Obtem o veiculo 1
-        VeiculoContract v1 = veiculos[veiculo1Id];
-        //Valida os veiculos enviados
-        require( address(v1) != address(0) , "Veiculo 1 Invalido");
-        
-        VeiculoContract v2;
-        //Valida se é um sinistro entre 2 carros
-        if(veiculo2Id != 0){
-            v2 = veiculos[veiculo1Id];
-            require( address(v2) != address(0) , "Veiculo 2 Invalido");
+        require( accessManager.hasRoleExternal(accessManager.SEGURADORA_ROLE(), msg.sender) , "utilizador Invalido");   
+
+        // Valida a veiculos
+        for (uint256 i = 0; i < veiculosIds.length; i++) {
+            VeiculoContract v = veiculos[veiculosIds[i]];
+            require(address(v) != address(0), string(abi.encodePacked("Viatura invalida: ", Strings.toString(veiculosIds[i]))));
+            v.addSinistro(dataSinistro, tipo, danos);
         }
-        
-        SinistroContract novoSinistro = new SinistroContract(
-            dataSinistro,
-            tipo,
-            danos,
-            msg.sender
-
-        );
-        
-
-        v1.addSinistro(novoSinistro);
-
-        if(veiculo2Id != 0){
-            v2.addSinistro(novoSinistro);
-        }
-
-        emit sinistroCriado(address(veiculos[veiculo1Id]), address(veiculos[veiculo2Id]));
+                  
+        sinistrosCount ++;
 
     } 
 
